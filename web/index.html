@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>w4xx | CLOUD AUDIO &amp; BOT PORTAL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Outfit:wght@500;700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=5" />
+</head>
+<body>
+  <!-- Ambient Fallback Gradient & Native Background Anime Video -->
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+  <video id="bg-video" class="bg-video" autoplay loop muted playsinline preload="auto" aria-hidden="true">
+    <source src="/assets/bg-anime.mp4" type="video/mp4" />
+  </video>
+  <div class="bg-scrim" aria-hidden="true"></div>
+  <canvas id="aura-canvas" class="aura-canvas" aria-hidden="true"></canvas>
+
+  <div class="portal-shell">
+    <!-- Top Animated Header -->
+    <header class="cyber-glass top-header enter-anim">
+      <div class="brand-cluster">
+        <div class="logo-orb">
+          <div class="logo-ring"></div>
+          <span class="logo-core">⚡</span>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1 class="brand-title">w4xx</h1>
+            <span class="version-badge">CLOUD STUDIO v5.0</span>
+          </div>
+          <p class="hdr-status" id="hdr-status">Connecting to w4xx cluster...</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Dual Green (Audio ON) / Red (Muted) Background Video Audio Controls -->
+        <div class="bg-audio-dock" title="Background Video Audio Control">
+          <span class="bg-audio-label">BG AUDIO</span>
+          <button type="button" id="btn-bg-unmute" class="audio-pill-btn green-pill" title="Enable Background Video Sound">
+            <svg viewBox="0 0 24 24" class="mic-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            <span>ON</span>
+          </button>
+          <button type="button" id="btn-bg-mute" class="audio-pill-btn red-pill active" title="Mute Background Video Sound">
+            <svg viewBox="0 0 24 24" class="mic-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="2" x2="22" y1="2" y2="22"/>
+              <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/>
+              <path d="M5 10v2a7 7 0 0 0 12 5"/>
+              <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/>
+              <path d="M9 9v3a3 3 0 0 0 5.12 2.12"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            <span>OFF</span>
+          </button>
+          <input type="range" id="bg-vol-slider" min="5" max="100" value="75" class="mini-vol-slider" aria-label="Background video audio volume" />
+        </div>
+
+        <div class="stat-pill">
+          <span class="live-dot" id="nodes-dot"></span>
+          <span id="nodes-count">0 Bots Active</span>
+        </div>
+        <div class="stat-pill vc-pill">
+          <span>🔊 VC:</span>
+          <strong id="current-vc-status">Not Docked</strong>
+        </div>
+        <button type="button" id="btn-refresh-all" class="btn-ghost icon-btn">🔄 Refresh</button>
+        <button type="button" id="btn-copy-url" class="btn-neon-soft icon-btn">📱 Copy Link</button>
+      </div>
+    </header>
+
+    <!-- Animated Navigation Rail -->
+    <nav class="tab-rail enter-anim" style="--stagger: 1">
+      <button type="button" data-tab="dashboard" id="tab-dashboard" class="tab-btn active">🎛 DASHBOARD</button>
+      <button type="button" data-tab="audios" id="tab-audios" class="tab-btn">🎵 AUDIO VAULT</button>
+      <button type="button" data-tab="servers" id="tab-servers" class="tab-btn">🌐 SERVERS &amp; VC</button>
+      <button type="button" data-tab="dsp" id="tab-dsp" class="tab-btn">🎚 DSP AUDIO FX</button>
+      <button type="button" data-tab="account" id="tab-account" class="tab-btn">🛡 BOT NODES</button>
+      <button type="button" data-tab="joiner" id="tab-joiner" class="tab-btn">🚀 BOT INVITE &amp; DOCK</button>
+      <button type="button" data-tab="logs" id="tab-logs" class="tab-btn">📜 LIVE LOGS</button>
+    </nav>
+
+    <!-- Hidden Audio File Input + Preview Element -->
+    <input type="file" id="audio-file-input" accept=".mp3,.wav,.m4a,.ogg,.flac,.aac,.opus,.webm,audio/*" hidden />
+    <audio id="local-preview-player" class="hidden" controls></audio>
+
+    <main class="main-stage">
+      <!-- 1. DASHBOARD -->
+      <section id="pane-dashboard" class="tab-pane active">
+        <div class="grid-top">
+          <div class="cyber-glass card-pad identity-card enter-card">
+            <div class="avatar-ring">
+              <img id="user-avatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='20' fill='%23160916'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' font-size='30' fill='%23ff2e55'%3E⚡%3C/text%3E%3C/svg%3E" alt="Active Bot Avatar" />
+            </div>
+            <div class="identity-meta">
+              <span class="eyebrow">ACTIVE BOT IDENTITY</span>
+              <h2 id="user-name">No Bot Connected</h2>
+              <p class="mono-sub" id="user-id">Connect an official Bot Token in Bot Nodes</p>
+            </div>
+          </div>
+
+          <div class="cyber-glass card-pad fast-dock-card enter-card">
+            <div class="card-head-row">
+              <span class="eyebrow">⚡ VOICE CHANNEL FAST DOCK</span>
+              <span class="mono-hint" id="vc-dock-hint">Select Voice Channel or paste Channel / Server ID</span>
+            </div>
+            <select id="quick-vc-select" class="dark-input">
+              <option value="">-- Choose Voice Channel from connected Servers --</option>
+            </select>
+            <div class="input-row">
+              <input type="text" id="quick-vc-input" placeholder="Paste Voice Channel ID or Server ID..." class="dark-input flex-1" />
+              <button type="button" id="btn-dock-vc" class="btn-neon">🔊 DOCK VC</button>
+              <button type="button" id="btn-leave-vc" class="btn-ghost danger-text">🔌 LEAVE</button>
+            </div>
+            <div id="vc-status-msg" class="status-line"></div>
+          </div>
+        </div>
+
+        <!-- Live Stream Card -->
+        <div class="cyber-glass card-pad stream-banner enter-card">
+          <div class="stream-left">
+            <div class="spectrum-eq" id="spectrum-eq" aria-hidden="true">
+              <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+              <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+              <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+              <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            </div>
+            <div>
+              <span class="eyebrow">LIVE VOICE CHANNEL STREAM</span>
+              <h3 id="now-playing-title">No Audio Currently Streaming</h3>
+              <p class="mono-sub" id="now-playing-sub">Ready to broadcast DSP-enhanced audio</p>
+            </div>
+          </div>
+          <div class="stream-actions">
+            <input type="text" id="quick-url-input" placeholder="Stream YouTube / Direct Audio URL..." class="dark-input url-stream-input" />
+            <button type="button" id="btn-play-url" class="btn-neon-soft">▶ STREAM URL</button>
+            <button type="button" id="btn-stop-stream" class="btn-danger">⏹ HALT STREAM</button>
+          </div>
+        </div>
+
+        <!-- Quick Soundboard -->
+        <div class="cyber-glass card-pad enter-card">
+          <div class="card-head-row mb-md">
+            <h3 class="section-heading">⚡ QUICK INSTANT SOUNDBOARD</h3>
+            <span class="mono-hint">Click Play to broadcast or Preview locally</span>
+          </div>
+          <div id="quick-tracks-grid" class="soundboard-grid">
+            <div class="empty-state">No tracks in Audio Vault yet. Upload audio in Audio Vault tab!</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. AUDIO VAULT -->
+      <section id="pane-audios" class="tab-pane">
+        <div class="cyber-glass card-pad upload-dropzone" id="upload-dropzone">
+          <div class="upload-icon-pulse">📥</div>
+          <h3>Import Audio to Vault</h3>
+          <p class="mono-sub">Drag &amp; drop or upload MP3, WAV, M4A, OGG, FLAC, AAC, OPUS (max 100 MB)</p>
+          <button type="button" id="btn-pick-audio" class="btn-neon mt-sm">📂 Select Audio File to Upload</button>
+          <div id="upload-status" class="status-line mt-sm"></div>
+        </div>
+
+        <div class="cyber-glass card-pad">
+          <div class="card-head-row mb-md">
+            <h3 class="section-heading">SOUNDBOARD VAULT TRACKS (<span id="audio-count">0</span>)</h3>
+            <input type="text" id="audio-search" placeholder="Search track name..." class="dark-input search-input" />
+          </div>
+          <div id="audio-vault-list" class="vault-list">
+            <div class="empty-state">Vault is empty.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. SERVERS & CHANNELS -->
+      <section id="pane-servers" class="tab-pane">
+        <div class="cyber-glass card-pad">
+          <div class="card-head-row mb-md">
+            <div>
+              <h3 class="section-heading">CONNECTED DISCORD SERVERS &amp; VOICE CHANNELS</h3>
+              <p class="mono-sub">Click any Voice Channel to dock all connected bots cleanly</p>
+            </div>
+            <button type="button" id="btn-reload-servers" class="btn-ghost">🔄 Reload Servers</button>
+          </div>
+          <div id="servers-grid" class="servers-grid">
+            <div class="empty-state">Connect a Bot Node first to list its Discord servers.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. DSP AUDIO FX -->
+      <section id="pane-dsp" class="tab-pane">
+        <div class="dsp-grid">
+          <!-- Master Volume Gain (Unlimited Custom % + Smooth Limiter) -->
+          <div class="cyber-glass card-pad dsp-card full-span">
+            <div class="dsp-top-row">
+              <div>
+                <span class="dsp-title accent-red">⚡ STREAM MASTER VOLUME GAIN</span>
+                <p class="mono-sub">Continuous gain boost with dynamic anti-clipping limiter — scales higher as you increase without crackling.</p>
+              </div>
+              <div class="gain-readout-group">
+                <span class="dsp-badge" id="dsp-vol-val">180%</span>
+                <div class="custom-gain-box">
+                  <label for="dsp-vol-input" class="mono-hint">CUSTOM %</label>
+                  <input type="number" id="dsp-vol-input" min="10" step="10" value="180" class="dark-input num-input" />
+                </div>
+              </div>
+            </div>
+            <input type="range" id="dsp-vol" min="10" max="2000" step="10" value="180" class="neon-slider slider-red" />
+            <div class="preset-chips">
+              <button type="button" class="chip-btn" data-gain="100">100% Normal</button>
+              <button type="button" class="chip-btn" data-gain="250">250% Heavy</button>
+              <button type="button" class="chip-btn" data-gain="500">500% Ultra</button>
+              <button type="button" class="chip-btn" data-gain="1000">1000% Max</button>
+              <button type="button" class="chip-btn" data-gain="1500">1500% Overdrive</button>
+              <button type="button" class="chip-btn" data-gain="2500">2500% Extreme</button>
+            </div>
+          </div>
+
+          <!-- Low-End Bass EQ -->
+          <div class="cyber-glass card-pad dsp-card">
+            <div class="dsp-top-row">
+              <span class="dsp-title accent-orange">💥 LOW-END BASS BOOST EQ</span>
+              <span class="dsp-badge" id="dsp-bass-val">+6 dB</span>
+            </div>
+            <p class="mono-sub">Deep sub-bass shelf resonance (95 Hz center).</p>
+            <input type="range" id="dsp-bass" min="0" max="30" step="1" value="6" class="neon-slider slider-orange" />
+            <div class="scale-labels">
+              <span>0 dB Flat</span><span>+10 dB Punch</span><span>+20 dB Heavy</span><span>+30 dB Max</span>
+            </div>
+          </div>
+
+          <!-- Echo / Reverb FX -->
+          <div class="cyber-glass card-pad dsp-card">
+            <div class="dsp-top-row">
+              <span class="dsp-title accent-violet">🌀 ECHO FX</span>
+              <div class="toggle-group">
+                <span class="dsp-badge" id="dsp-echo-val">30%</span>
+                <button type="button" id="dsp-echo-toggle" class="fx-toggle-btn off">OFF</button>
+              </div>
+            </div>
+            <p class="mono-sub">Stereo hall delay &amp; smooth decay (clean headroom).</p>
+            <input type="range" id="dsp-echo" min="0" max="100" step="1" value="30" class="neon-slider slider-violet" />
+            <div class="scale-labels">
+              <span>0% Dry</span><span>35% Room</span><span>70% Hall</span><span>100% Arena</span>
+            </div>
+          </div>
+
+          <!-- Loudness Punch Maximizer -->
+          <div class="cyber-glass card-pad dsp-card">
+            <div class="dsp-top-row">
+              <span class="dsp-title accent-cyan">📢 LOUDNESS MAXIMIZER</span>
+              <div class="toggle-group">
+                <span class="dsp-badge" id="dsp-loud-val">45%</span>
+                <button type="button" id="dsp-loud-toggle" class="fx-toggle-btn on">ON</button>
+              </div>
+            </div>
+            <p class="mono-sub">Dynamic compressor + loudness equalizer for clear, loud output.</p>
+            <input type="range" id="dsp-loud" min="0" max="100" step="1" value="45" class="neon-slider slider-cyan" />
+            <div class="scale-labels">
+              <span>0% Soft</span><span>40% Clear</span><span>75% Punch</span><span>100% Loud Boost</span>
+            </div>
+          </div>
+
+          <!-- Noise Suppression -->
+          <div class="cyber-glass card-pad dsp-card">
+            <div class="dsp-top-row">
+              <span class="dsp-title accent-green">🎙 NOISE SUPPRESSION</span>
+              <div class="toggle-group">
+                <span class="dsp-badge" id="dsp-sup-val">50%</span>
+                <button type="button" id="dsp-sup-toggle" class="fx-toggle-btn on">ON</button>
+              </div>
+            </div>
+            <p class="mono-sub">High-pass filter + adaptive FFT denoiser removes static &amp; background hiss.</p>
+            <input type="range" id="dsp-sup" min="0" max="100" step="1" value="50" class="neon-slider slider-green" />
+            <div class="scale-labels">
+              <span>0% Off</span><span>35% Light</span><span>70% Studio</span><span>100% Deep Clean</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Apply & Audition Bar -->
+        <div class="cyber-glass card-pad dsp-apply-bar">
+          <div class="dsp-preview-left">
+            <select id="dsp-preview-select" class="dark-input preview-select">
+              <option value="">-- Pick Vault Track for FFmpeg DSP Preview --</option>
+            </select>
+            <button type="button" id="btn-test-dsp" class="btn-ghost">🎧 TEST DSP PREVIEW</button>
+          </div>
+          <button type="button" id="btn-apply-dsp" class="btn-neon apply-btn">⚡ APPLY REAL-TIME DSP PARAMETERS</button>
+        </div>
+        <div id="dsp-preview-player-wrap" class="cyber-glass card-pad hidden mt-sm">
+          <div class="card-head-row">
+            <span class="eyebrow">🎧 FFmpeg DSP Preview Clip (15s sample)</span>
+            <button type="button" id="btn-close-preview" class="btn-ghost">✕ Close</button>
+          </div>
+          <audio id="dsp-audio-el" controls class="w-full mt-sm"></audio>
+        </div>
+      </section>
+
+      <!-- 5. BOT NODES -->
+      <section id="pane-account" class="tab-pane">
+        <div class="cyber-glass card-pad">
+          <h3 class="section-heading">ADD OFFICIAL DISCORD BOT TOKEN</h3>
+          <p class="mono-sub mt-xs">Connect official Discord Bot tokens from Developer Portal (user account tokens are blocked for safety).</p>
+          <div class="input-row mt-sm">
+            <input type="password" id="new-token-input" placeholder="Paste official Discord Bot token..." class="dark-input flex-1" />
+            <button type="button" id="btn-connect-token" class="btn-neon">CONNECT BOT</button>
+          </div>
+        </div>
+
+        <div class="cyber-glass card-pad">
+          <h3 class="section-heading mb-md">REGISTERED BOT NODES</h3>
+          <div id="tokens-list" class="vault-list">
+            <div class="empty-state">No bot nodes connected yet.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. BOT INVITE & DOCK -->
+      <section id="pane-joiner" class="tab-pane">
+        <div class="cyber-glass card-pad narrow-card">
+          <h3 class="section-heading">🚀 OFFICIAL BOT SERVER INVITE &amp; VC DOCK</h3>
+          <p class="mono-sub mt-xs">
+            Discord allows bots into a new server only via official <strong>OAuth2 Invite Links</strong> (a Server ID alone cannot force join).
+            Paste a <strong>Server ID</strong> below to build targeted invite links — or dock immediately if your bots are already in that server!
+          </p>
+          <div class="input-row mt-md">
+            <input type="text" id="joiner-server-id" placeholder="Optional Server ID or Voice Channel ID..." class="dark-input flex-1" />
+            <button type="button" id="btn-generate-invites" class="btn-neon">🔗 BUILD INVITES</button>
+            <button type="button" id="btn-quick-dock-id" class="btn-neon-soft">🔊 DOCK VC</button>
+          </div>
+          <div id="invite-links-box" class="vault-list mt-md">
+            <div class="empty-state">Connect at least one Bot Node to generate 1-click Discord OAuth2 invite links.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. LIVE LOGS -->
+      <section id="pane-logs" class="tab-pane">
+        <div class="cyber-glass card-pad">
+          <div class="card-head-row mb-md">
+            <h3 class="section-heading">📜 w4xx INFRASTRUCTURE TERMINAL</h3>
+            <div class="input-row">
+              <button type="button" id="btn-refresh-logs" class="btn-ghost">🔄 Refresh</button>
+              <button type="button" id="btn-clear-logs" class="btn-ghost danger-text">🧹 Clear</button>
+            </div>
+          </div>
+          <div id="terminal-box" class="terminal-box"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Animated Floating Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js?v=5"></script>
+</body>
+</html>
