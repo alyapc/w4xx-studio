@@ -1,0 +1,19 @@
+{
+  "name": "w4xx-portal",
+  "version": "5.0.0",
+  "description": "w4xx Cloud Discord Bot Voice & Audio DSP Studio Portal",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@discordjs/voice": "^0.18.0",
+    "@snazzah/davey": "^0.1.9",
+    "libsodium-wrappers": "^0.7.15",
+    "opusscript": "^0.1.1",
+    "ws": "^8.18.0"
+  }
+}

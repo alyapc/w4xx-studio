@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: w4xx-portal
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
