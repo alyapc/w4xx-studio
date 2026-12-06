@@ -325,19 +325,21 @@
 
   async function playVaultTrack(name) {
     try {
+      showToast(`⏳ Starting stream: ${name}...`);
       await api("/api/play", { method: "POST", body: JSON.stringify({ name }) });
       showToast(`▶ Streaming ${name}`);
       fetchStatus();
     } catch (err) {
-      showToast(`ℹ️ ${err.message}`);
+      showToast(`❌ ${err.message}`);
     }
   }
 
   function previewLocalAudio(name) {
     const audio = el("local-preview-player");
+    audio.onerror = () => showToast(`❌ Preview load failed for ${name}`);
     audio.src = `/api/audios/file/${encodeURIComponent(name)}?t=${Date.now()}`;
     audio.classList.remove("hidden");
-    audio.play().catch(() => {});
+    audio.play().catch((err) => showToast(`❌ Browser audio error: ${err.message}`));
     showToast(`🔊 Playing local preview: ${name}`);
   }
 
@@ -502,8 +504,14 @@
     el("btn-play-url").addEventListener("click", async () => {
       const url = el("quick-url-input").value.trim();
       if (!url) return showToast("Enter a YouTube or audio URL.");
-      try { await api("/api/play", { method: "POST", body: JSON.stringify({ url }) }); fetchStatus(); }
-      catch (err) { showToast(`ℹ️ ${err.message}`); }
+      showToast("⏳ Resolving & buffering stream URL...");
+      try {
+        const res = await api("/api/play", { method: "POST", body: JSON.stringify({ url }) });
+        showToast(`▶ Streaming ${res.title || "stream URL"}`);
+        fetchStatus();
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      }
     });
     el("btn-stop-stream").addEventListener("click", async () => {
       try { await api("/api/stop", { method: "POST", body: "{}" }); fetchStatus(); showToast("⏹ Stream halted"); }
