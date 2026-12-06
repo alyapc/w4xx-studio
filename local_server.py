@@ -99,7 +99,7 @@ def list_audios():
 def build_ffmpeg_filter(cfg):
     filters = []
     if cfg.get("suppressionEnabled") and cfg.get("suppressionPct", 0) > 0:
-        nf = -round(14 + (cfg["suppressionPct"] / 100.0) * 26)
+        nf = max(-80, min(-20, -round(20 + (cfg["suppressionPct"] / 100.0) * 24)))
         filters.extend(["highpass=f=80", "lowpass=f=15000", f"afftdn=nf={nf}:nt=w"])
     if cfg.get("bassDb", 0) > 0:
         filters.append(f"bass=g={cfg['bassDb']}:f=95:w=0.6")
@@ -205,6 +205,7 @@ class PortalHandler(BaseHTTPRequestHandler):
         if pathname == "/api/health":
             self._send_json(200, {
                 "ok": True,
+                "version": "5.0.1",
                 "runtime": "python-local-preview",
                 "voiceSupported": False,
                 "ffmpegAvailable": bool(find_ffmpeg()),
@@ -283,7 +284,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             filt = build_ffmpeg_filter(DSP_CONFIG)
             proc = subprocess.run(
-                [ff, "-hide_banner", "-loglevel", "error", "-t", "15", "-i", full, "-af", filt, "-f", "mp3", "-b:a", "192k", "pipe:1"],
+                [ff, "-hide_banner", "-loglevel", "error", "-t", "15", "-vn", "-i", full, "-af", filt, "-f", "mp3", "-b:a", "192k", "pipe:1"],
                 capture_output=True,
                 timeout=20,
             )

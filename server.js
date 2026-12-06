@@ -8,10 +8,19 @@ const { spawn, execFile } = require("child_process");
 const WebSocket = require("ws");
 
 let Voice = null;
+let voiceLoadError = "";
 try {
   Voice = require("@discordjs/voice");
-} catch (_) {
+} catch (err) {
   Voice = null;
+  voiceLoadError = err && err.message ? err.message : "load failed";
+}
+
+let sodium = null;
+try {
+  sodium = require("libsodium-wrappers");
+} catch (_) {
+  sodium = null;
 }
 
 const PORT = Number(process.env.PORT || 10000);
@@ -80,7 +89,8 @@ function addLog(message, level = "info") {
   if (logs.length > 200) logs.splice(0, logs.length - 200);
 }
 
-addLog("🚀 w4xx Cloud Bot Audio Infrastructure booted.");
+addLog("🚀 w4xx Cloud Bot Audio Infrastructure v5.0.1 booted.");
+if (voiceLoadError) addLog(`❌ Voice module load error: ${voiceLoadError}`, "error");
 
 function isAuthorized(req) {
   if (!PANEL_PASSWORD) return true;
@@ -196,7 +206,7 @@ function buildAudioFilterChain(cfg = dspConfig) {
 
   // 1. Clean high-pass/low-pass + FFT noise suppression before gain
   if (cfg.suppressionEnabled && cfg.suppressionPct > 0) {
-    const nf = -Math.round(14 + (cfg.suppressionPct / 100) * 26);
+    const nf = Math.max(-80, Math.min(-20, -Math.round(20 + (cfg.suppressionPct / 100) * 24)));
     filters.push("highpass=f=80", "lowpass=f=15000", `afftdn=nf=${nf}:nt=w`);
   }
 
@@ -238,6 +248,10 @@ function isYouTubeUrl(url) {
 function resolveYouTubeStream(url) {
   const args = [
     "--no-playlist",
+    "--force-ipv4",
+    "--js-runtimes", "deno:/usr/local/bin/deno",
+    "--js-runtimes", "node:" + process.execPath,
+    "--extractor-args", "youtube:player_client=tv,web_safari,mweb",
     "-f", "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
     "--dump-single-json",
     url
@@ -338,6 +352,9 @@ function syncActiveStreamState() {
 
 function spawnBotAudio(bot, inputSource, inputHeaders, title, seekSec = 0) {
   if (!Voice || !bot.voice.connection) return;
+  const vcStatus = bot.voice.connection.state && bot.voice.connection.state.status;
+  if (vcStatus === Voice.VoiceConnectionStatus.Destroyed) return;
+  if (sodium && sodium.ready) sodium.ready.catch(() => {});
   const isHttp = /^https?:\/\//i.test(inputSource);
   const args = [];
   if (isHttp) {
@@ -353,7 +370,7 @@ function spawnBotAudio(bot, inputSource, inputHeaders, title, seekSec = 0) {
   if (seekSec >= 1) args.push("-ss", String(Math.floor(seekSec)));
   args.push(
     "-i", inputSource,
-    "-analyzeduration", "0",
+    "-vn",
     "-loglevel", "error",
     "-af", buildAudioFilterChain(dspConfig),
     "-f", "s16le",
@@ -450,9 +467,37 @@ async function dockBotToVc(bot, target) {
     guildId: target.guildId,
     adapterCreator: createGatewayAdapter(bot, target.guildId),
     group: bot.id,
-    selfDeaf: true
+    selfDeaf: true,
+    debug: true
   });
   conn.on("error", (err) => addLog(`❌ VC socket [${bot.username}]: ${err.message}`, "error"));
+  conn.on("debug", (msg) => {
+    if (/(error|close|4017|dave|fail|timeout|rejected|protocol)/i.test(String(msg || ""))) {
+      addLog(`🛠 VC [${bot.username}]: ${String(msg).slice(0, 180)}`, "warn");
+    }
+  });
+  conn.on("stateChange", (oldState, newState) => {
+    if (oldState.status !== newState.status) {
+      addLog(`🔊 VC [${bot.username}] ${oldState.status} -> ${newState.status}`);
+    }
+    if (newState.status === Voice.VoiceConnectionStatus.Ready && bot.voice.player) {
+      try { conn.subscribe(bot.voice.player); } catch (_) {}
+    }
+  });
+  conn.on(Voice.VoiceConnectionStatus.Disconnected, async () => {
+    if (bot.voice.connection !== conn) return;
+    try {
+      await Promise.race([
+        Voice.entersState(conn, Voice.VoiceConnectionStatus.Signalling, 5000),
+        Voice.entersState(conn, Voice.VoiceConnectionStatus.Connecting, 5000)
+      ]);
+    } catch (_) {
+      addLog(`⚠️ VC [${bot.username}] disconnected unexpectedly; cleaning up.`, "warn");
+      if (bot.voice.connection === conn) {
+        try { conn.destroy(); } catch (_) {}
+      }
+    }
+  });
   conn.on(Voice.VoiceConnectionStatus.Destroyed, () => {
     if (bot.voice.connection === conn) {
       bot.voice.connection = null;
@@ -503,6 +548,23 @@ function startGateway(bot) {
     } else if (payload.op === 0 && payload.d) {
       if (payload.t === "READY") {
         bot.gatewayState = "online";
+        if (bot.voice && bot.voice.connection && bot.voice.channelId && bot.voice.guildId) {
+          const restoreTarget = {
+            guildId: bot.voice.guildId,
+            channelId: bot.voice.channelId,
+            channelName: bot.voice.channelName || bot.voice.channelId
+          };
+          setTimeout(() => {
+            if (!bot.stopped && bot.voice && bot.voice.connection && bot.voice.channelId === restoreTarget.channelId) {
+              addLog(`🔄 Gateway reset — re-docking [${bot.username}] into ${restoreTarget.channelName}...`, "warn");
+              dockBotToVc(bot, restoreTarget).then(() => {
+                if (bot.voice.connection && bot.voice.player && bot.voice.playerState === "playing") {
+                  try { bot.voice.connection.subscribe(bot.voice.player); } catch (_) {}
+                }
+              }).catch((e) => addLog(`⚠️ VC re-dock failed [${bot.username}]: ${e.message}`, "warn"));
+            }
+          }, 1000);
+        }
         const gIds = Array.isArray(payload.d.guilds) ? payload.d.guilds.map((g) => g && g.id).filter(Boolean) : [];
         bot.guildIds = gIds;
         bot.guildCount = gIds.length;
@@ -946,16 +1008,28 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 404, { error: "Audio track not found for preview." });
       }
       const chunks = [];
+      const errChunks = [];
+      let responded = false;
       const ff = spawn("ffmpeg", [
         "-hide_banner", "-loglevel", "error",
-        "-t", "15", "-i", full,
+        "-t", "15", "-vn", "-i", full,
         "-af", buildAudioFilterChain(dspConfig),
         "-f", "mp3", "-b:a", "192k", "pipe:1"
       ], { stdio: ["ignore", "pipe", "pipe"] });
       ff.stdout.on("data", (c) => chunks.push(c));
-      ff.on("error", (err) => sendJson(res, 500, { error: "FFmpeg unavailable: " + err.message }));
+      ff.stderr.on("data", (c) => errChunks.push(c));
+      ff.on("error", (err) => {
+        if (responded) return;
+        responded = true;
+        sendJson(res, 500, { error: "FFmpeg unavailable: " + err.message });
+      });
       ff.on("close", (code) => {
-        if (code !== 0) return sendJson(res, 500, { error: "FFmpeg preview processing failed." });
+        if (responded) return;
+        responded = true;
+        if (code !== 0) {
+          const errMsg = Buffer.concat(errChunks).toString("utf8").trim().slice(0, 180);
+          return sendJson(res, 500, { error: "FFmpeg preview processing failed" + (errMsg ? ": " + errMsg : ".") });
+        }
         const out = Buffer.concat(chunks);
         res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": out.length });
         res.end(out);
@@ -997,6 +1071,21 @@ const server = http.createServer(async (req, res) => {
 });
 
 (async () => {
+  if (sodium && sodium.ready) {
+    try { await sodium.ready; } catch (_) {}
+  }
+  if (Voice && typeof Voice.generateDependencyReport === "function") {
+    try {
+      const report = Voice.generateDependencyReport();
+      console.log(report);
+      const summaryLines = report
+        .split(/\r?\n/)
+        .filter((l) => /(@discordjs\/voice|@snazzah\/davey|libsodium|opusscript|ffmpeg)/i.test(l))
+        .map((l) => l.replace(/^-\s*/, "").trim());
+      if (summaryLines.length) addLog(`🔍 Voice Deps: ${summaryLines.join(" | ")}`);
+    } catch (_) {}
+  }
+
   if (fs.existsSync(TOKENS_FILE)) {
     try {
       const saved = JSON.parse(fs.readFileSync(TOKENS_FILE, "utf8"));
